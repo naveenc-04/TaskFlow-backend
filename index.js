@@ -25,8 +25,12 @@ app.get("/", (req, res) => {
 
 // Get all tasks
 app.get("/api/tasks", async (req, res) => {
-  const tasks = await Task.find().sort({ createdAt: -1 });
-  res.json(tasks);
+  try {
+    const tasks = await Task.find().sort({ createdAt: -1 });
+    res.json(tasks);
+  } catch (err) {
+    res.status(500).json({ error: "Could not fetch tasks" });
+  }
 });
 
 // Add new task
@@ -61,10 +65,16 @@ app.post("/api/tasks", async (req, res) => {
 // Update task
 app.put("/api/tasks/:id", async (req, res) => {
   try {
+    // only allow these fields to be changed
+    const changes = {};
+    for (const key of ["title", "description", "priority", "status", "dueDate"]) {
+      if (req.body[key] !== undefined) changes[key] = req.body[key];
+    }
+
     const updatedTask = await Task.findByIdAndUpdate(
       req.params.id,
-      { $set: req.body },
-      { new: true }
+      { $set: changes },
+      { new: true, runValidators: true }
     );
 
     if (!updatedTask) {
