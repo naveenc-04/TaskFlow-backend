@@ -1,72 +1,63 @@
-# TaskFlow – Task Manager Backend
+# TaskFlow (Backend)
 
-This repository contains the **backend service** for the TaskFlow Task Manager application.  
-It is built using **Node.js**, **Express**, and **MongoDB**, and provides RESTful APIs for managing tasks.
+REST API for the [TaskFlow frontend](https://github.com/naveenc-04/TaskFlow-frontend), built with Node.js, Express, MongoDB and Mongoose.
 
-The backend is deployed on **Render** and is consumed by a separate React frontend.
+## Features
+- Create, read, update and delete tasks
+- Input validation for priority, status and text length
+- Safe error messages that don't expose internal details
+- CORS limited to configured frontend origins
 
----
+> There is no authentication yet. CORS only restricts browsers, not direct requests, so store demo data only.
 
-## 🚀 Features
+## API
 
-- Create, read, update, and delete tasks (CRUD)
-- Task priority support (Low, Medium, High)
-- Task status support (Default Pending)
-- RESTful API design
-- MongoDB data persistence using Mongoose
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/tasks` | List tasks, newest first |
+| POST | `/api/tasks` | Create a task |
+| PUT | `/api/tasks/:id` | Update a task |
+| DELETE | `/api/tasks/:id` | Delete a task |
 
----
+### Task fields
 
-## 🛠 Tech Stack
+| Field | Rules |
+|---|---|
+| `title` | Required, up to 100 characters |
+| `description` | Optional, up to 1000 characters |
+| `priority` | `Low`, `Medium` (default) or `High` |
+| `status` | `Pending` (default), `In Progress` or `Completed` |
+| `dueDate` | Optional date |
 
-- Node.js
-- Express.js
-- MongoDB
-- Mongoose
-
----
-
-## 📌 API Endpoints
-
-- `GET /api/tasks` – Fetch all tasks
-- `POST /api/tasks` – Create a new task
-- `PUT /api/tasks/:id` – Update a task
-- `DELETE /api/tasks/:id` – Delete a task
-
----
-
-## ⚙️ Setup Instructions (Local)
-
-Clone the repository:
+## Run locally
+Requires Node.js 20.19 or newer and a MongoDB database.
 
 ```bash
-git clone https://github.com/naveenc-04/task-manager-backend.git
-cd task-manager-backend
-
----
-
-Install dependencies:
+git clone https://github.com/naveenc-04/TaskFlow-backend.git
+cd TaskFlow-backend
 npm install
+cp .env.example .env
+npm run dev
+```
 
----
+The API runs on http://localhost:5000.
 
-Create a .env file in the root directory:
-PORT=5000
-MONGO_URI=your_mongodb_connection_string
+| Variable | Description |
+|---|---|
+| `MONGO_URI` | MongoDB connection string |
+| `PORT` | Port, default `5000` |
+| `CLIENT_URL` | Allowed frontend origins, comma-separated. Required in production |
 
----
+## Test
+With the server running locally on port 5000:
 
-Start the server:
-npm start
+```bash
+node smoke-test.js
+```
 
+It creates a temporary task, checks CRUD and validation, then deletes it.
 
-The server will run on:
-http://localhost:5000
-
-
-🌐 Deployment
-The backend is deployed on Render and serves as the production API for the frontend application.
-
-🔗 Frontend Repository:
-
-👉https://github.com/naveenc-04/task-manager-frontend
+## Deployment (Render)
+- Build command: `npm install`
+- Start command: `npm start`
+- Environment: `MONGO_URI`, `CLIENT_URL`, `NODE_ENV=production`
