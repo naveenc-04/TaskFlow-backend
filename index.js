@@ -6,8 +6,39 @@ const cors = require("cors");
 const app = express();
 
 // middlewares
-app.use(cors());
+// Only these browser origins may call the API (comma-separated in CLIENT_URL)
+const isProduction = process.env.NODE_ENV === "production";
+const allowedOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((url) => url.trim().replace(/\/+$/, ""))
+  .filter(Boolean);
+
+if (isProduction && allowedOrigins.length === 0) {
+  throw new Error("CLIENT_URL must be set in production");
+}
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      const isLocal = !isProduction && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin);
+      callback(null, allowedOrigins.includes(origin) || isLocal);
+    },
+  })
+);
 app.use(express.json());
+
+// Send safe error messages; full details go to the server log only
+function sendError(res, err) {
+  if (err.name === "ValidationError") {
+    const fields = Object.keys(err.errors).join(", ");
+    return res.status(400).json({ error: `Invalid value for: ${fields}` });
+  }
+  if (err.name === "CastError") {
+    return res.status(400).json({ error: `Invalid value for: ${err.path}` });
+  }
+  console.error(err);
+  res.status(500).json({ error: "Something went wrong" });
+}
 
 // MongoDB connection
 mongoose
@@ -36,7 +67,7 @@ app.get("/api/tasks", async (req, res) => {
 // Add new task
 app.post("/api/tasks", async (req, res) => {
   try {
-    const { title, description, priority, status, dueDate } = req.body;
+    const { title, description, priority, status, dueDate } = req.body || {};
 
     if (!title) {
       return res.status(400).json({ error: "Title is required" });
@@ -57,7 +88,7 @@ app.post("/api/tasks", async (req, res) => {
       task,
     });
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    sendError(res, err);
   }
 });
 
@@ -68,7 +99,7 @@ app.put("/api/tasks/:id", async (req, res) => {
     // only allow these fields to be changed
     const changes = {};
     for (const key of ["title", "description", "priority", "status", "dueDate"]) {
-      if (req.body[key] !== undefined) changes[key] = req.body[key];
+      if (req.body?.[key] !== undefined) changes[key] = req.body[key];
     }
 
     const updatedTask = await Task.findByIdAndUpdate(
@@ -86,7 +117,7 @@ app.put("/api/tasks/:id", async (req, res) => {
       task: updatedTask,
     });
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    sendError(res, err);
   }
 });
 
@@ -102,8 +133,15 @@ app.delete("/api/tasks/:id", async (req, res) => {
 
     res.json({ message: "Task deleted successfully" });
   } catch (err) {
-    res.status(400).json({ error: err.message });
+    sendError(res, err);
   }
+});
+
+// Errors raised before a route runs, such as invalid JSON
+app.use((err, req, res, next) => {
+  const status = err.status || 500;
+  if (status >= 500) console.error(err);
+  res.status(status).json({ error: status < 500 ? "Invalid request" : "Something went wrong" });
 });
 
 const PORT = process.env.PORT || 5000;
